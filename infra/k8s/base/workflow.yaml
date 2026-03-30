@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workflow-service
+  labels:
+    app: workflow-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: workflow-service
+  template:
+    metadata:
+      labels:
+        app: workflow-service
+    spec:
+      containers:
+        - name: workflow-service
+          image: ghcr.io/neuroflow/workflow-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8094
+              name: http
+          env:
+            - name: NEUROFLOW_WORKFLOW_HOST
+              value: 0.0.0.0
+            - name: NEUROFLOW_WORKFLOW_PORT
+              value: "8094"
+            - name: NEUROFLOW_WORKFLOW_DATA_DIR
+              value: /workspace/services/workflow-service/data
+            - name: NEUROFLOW_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: neuroflow-platform-secrets
+                  key: NEUROFLOW_INTERNAL_TOKEN
+            - name: NEUROFLOW_RAG_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: ragServiceUrl
+            - name: NEUROFLOW_USAGE_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: usageServiceUrl
+            - name: NEUROFLOW_WORKFLOW_POLL_INTERVAL_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: workflowPollIntervalMs
+            - name: NEUROFLOW_WORKFLOW_MAX_RUNS_PER_POLL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: workflowMaxRunsPerPoll
+            - name: NEUROFLOW_KAFKA_ENABLED
+              value: "true"
+            - name: NEUROFLOW_KAFKA_BROKERS
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: kafkaBrokers
+            - name: NEUROFLOW_KAFKA_CLIENT_ID
+              value: neuroflow-workflow-service
+            - name: NEUROFLOW_WORKFLOW_KAFKA_GROUP_ID
+              value: neuroflow-workflow-trigger-consumer
+            - name: NEUROFLOW_OTEL_ENABLED
+              value: "true"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: otelExporterOtlpEndpoint
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            - name: NEUROFLOW_DEPLOYMENT_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: deploymentEnvironment
+          volumeMounts:
+            - name: workflow-data
+              mountPath: /workspace/services/workflow-service/data
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 150m
+              memory: 192Mi
+            limits:
+              cpu: 700m
+              memory: 1Gi
+      volumes:
+        - name: workflow-data
+          persistentVolumeClaim:
+            claimName: workflow-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workflow-service
+spec:
+  selector:
+    app: workflow-service
+  ports:
+    - name: http
+      port: 8094
+      targetPort: http

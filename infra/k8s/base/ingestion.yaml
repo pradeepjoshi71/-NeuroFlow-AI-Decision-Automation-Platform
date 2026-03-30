@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestion-service
+  labels:
+    app: ingestion-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ingestion-service
+  template:
+    metadata:
+      labels:
+        app: ingestion-service
+    spec:
+      containers:
+        - name: ingestion-service
+          image: ghcr.io/neuroflow/ingestion-service:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - app.main:app
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8081"
+          ports:
+            - containerPort: 8081
+              name: http
+          env:
+            - name: NEUROFLOW_INGESTION_HOST
+              value: 0.0.0.0
+            - name: NEUROFLOW_INGESTION_PORT
+              value: "8081"
+            - name: NEUROFLOW_INGESTION_DATA_DIR
+              value: /workspace/services/ingestion-service/data
+            - name: NEUROFLOW_RAG_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: ragServiceUrl
+            - name: NEUROFLOW_RAG_TIMEOUT_SECONDS
+              value: "60"
+            - name: NEUROFLOW_CHUNK_SIZE
+              value: "1200"
+            - name: NEUROFLOW_CHUNK_OVERLAP
+              value: "200"
+            - name: NEUROFLOW_MAX_UPLOAD_SIZE_MB
+              value: "25"
+            - name: NEUROFLOW_OTEL_ENABLED
+              value: "true"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: otelExporterOtlpEndpoint
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            - name: NEUROFLOW_DEPLOYMENT_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: deploymentEnvironment
+          volumeMounts:
+            - name: ingestion-data
+              mountPath: /workspace/services/ingestion-service/data
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: ingestion-data
+          persistentVolumeClaim:
+            claimName: ingestion-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingestion-service
+spec:
+  selector:
+    app: ingestion-service
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http

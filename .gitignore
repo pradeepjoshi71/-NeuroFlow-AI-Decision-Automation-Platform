@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+*.tsbuildinfo
+
+services/ingestion-service/data/uploads/
+services/ingestion-service/data/*.sqlite3
+services/rag-service/data/vectorstores/
+services/rag-service/data/*.sqlite3
+services/identity-service/data/*.sqlite3
+services/tenant-service/data/*.sqlite3
+services/usage-service/data/*.sqlite3
+services/workflow-service/data/*.sqlite3

@@ -1,0 +1,447 @@
+name: neuroflow
+
+services:
+  neuroflow-web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.web
+      args:
+        VITE_NEUROFLOW_API_URL: http://localhost:${NEUROFLOW_GATEWAY_PORT:-8080}
+    image: neuroflow/web:local
+    ports:
+      - "${NEUROFLOW_WEB_PORT:-3000}:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.node
+      args:
+        SERVICE_PATH: services/api-gateway
+    image: neuroflow/api-gateway:local
+    environment:
+      NEUROFLOW_GATEWAY_HOST: 0.0.0.0
+      NEUROFLOW_GATEWAY_PORT: 8080
+      NEUROFLOW_GATEWAY_CORS_ORIGIN: http://localhost:${NEUROFLOW_WEB_PORT:-3000}
+      NEUROFLOW_INTERNAL_TOKEN: ${NEUROFLOW_INTERNAL_TOKEN:-neuroflow-internal-dev-token}
+      NEUROFLOW_IDENTITY_SERVICE_URL: http://identity-service:8091
+      NEUROFLOW_TENANT_SERVICE_URL: http://tenant-service:8092
+      NEUROFLOW_USAGE_SERVICE_URL: http://usage-service:8093
+      NEUROFLOW_WORKFLOW_SERVICE_URL: http://workflow-service:8094
+      NEUROFLOW_INGESTION_SERVICE_URL: http://ingestion-service:8081
+      NEUROFLOW_RAG_SERVICE_URL: http://rag-service:8082
+      NEUROFLOW_KAFKA_ENABLED: "true"
+      NEUROFLOW_KAFKA_BROKERS: kafka:9092
+      NEUROFLOW_KAFKA_CLIENT_ID: neuroflow-api-gateway
+      NEUROFLOW_OTEL_ENABLED: "${NEUROFLOW_OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+    ports:
+      - "${NEUROFLOW_GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      - identity-service
+      - tenant-service
+      - usage-service
+      - workflow-service
+      - ingestion-service
+      - rag-service
+      - kafka
+      - otel-collector
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  identity-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.node
+      args:
+        SERVICE_PATH: services/identity-service
+    image: neuroflow/identity-service:local
+    environment:
+      NEUROFLOW_IDENTITY_HOST: 0.0.0.0
+      NEUROFLOW_IDENTITY_PORT: 8091
+      NEUROFLOW_IDENTITY_DATA_DIR: /workspace/services/identity-service/data
+      NEUROFLOW_INTERNAL_TOKEN: ${NEUROFLOW_INTERNAL_TOKEN:-neuroflow-internal-dev-token}
+      NEUROFLOW_IDENTITY_AUTH_PROVIDER: ${NEUROFLOW_IDENTITY_AUTH_PROVIDER:-local}
+      NEUROFLOW_JWT_SECRET: ${NEUROFLOW_JWT_SECRET:-neuroflow-dev-secret-change-me}
+      NEUROFLOW_JWT_TTL_SECONDS: 43200
+      NEUROFLOW_KEYCLOAK_BASE_URL: ${NEUROFLOW_KEYCLOAK_BASE_URL:-http://keycloak:8080}
+      NEUROFLOW_KEYCLOAK_REALM: ${NEUROFLOW_KEYCLOAK_REALM:-neuroflow}
+      NEUROFLOW_KEYCLOAK_CLIENT_ID: ${NEUROFLOW_KEYCLOAK_CLIENT_ID:-neuroflow-gateway}
+      NEUROFLOW_KEYCLOAK_CLIENT_SECRET: ${NEUROFLOW_KEYCLOAK_CLIENT_SECRET:-neuroflow-client-secret}
+      NEUROFLOW_KEYCLOAK_DEFAULT_SCOPE: ${NEUROFLOW_KEYCLOAK_DEFAULT_SCOPE:-openid profile email}
+      NEUROFLOW_OTEL_ENABLED: "${NEUROFLOW_OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+    volumes:
+      - identity_data:/workspace/services/identity-service/data
+    depends_on:
+      - keycloak
+      - otel-collector
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  tenant-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.node
+      args:
+        SERVICE_PATH: services/tenant-service
+    image: neuroflow/tenant-service:local
+    environment:
+      NEUROFLOW_TENANT_HOST: 0.0.0.0
+      NEUROFLOW_TENANT_PORT: 8092
+      NEUROFLOW_TENANT_DATA_DIR: /workspace/services/tenant-service/data
+      NEUROFLOW_INTERNAL_TOKEN: ${NEUROFLOW_INTERNAL_TOKEN:-neuroflow-internal-dev-token}
+      NEUROFLOW_OTEL_ENABLED: "${NEUROFLOW_OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+    volumes:
+      - tenant_data:/workspace/services/tenant-service/data
+    depends_on:
+      - otel-collector
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  usage-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.node
+      args:
+        SERVICE_PATH: services/usage-service
+    image: neuroflow/usage-service:local
+    environment:
+      NEUROFLOW_USAGE_HOST: 0.0.0.0
+      NEUROFLOW_USAGE_PORT: 8093
+      NEUROFLOW_USAGE_DATA_DIR: /workspace/services/usage-service/data
+      NEUROFLOW_INTERNAL_TOKEN: ${NEUROFLOW_INTERNAL_TOKEN:-neuroflow-internal-dev-token}
+      NEUROFLOW_KAFKA_ENABLED: "true"
+      NEUROFLOW_KAFKA_BROKERS: kafka:9092
+      NEUROFLOW_KAFKA_CLIENT_ID: neuroflow-usage-service
+      NEUROFLOW_USAGE_KAFKA_GROUP_ID: neuroflow-usage-consumer
+      NEUROFLOW_OTEL_ENABLED: "${NEUROFLOW_OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+    volumes:
+      - usage_data:/workspace/services/usage-service/data
+    depends_on:
+      - kafka
+      - otel-collector
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  workflow-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.node
+      args:
+        SERVICE_PATH: services/workflow-service
+    image: neuroflow/workflow-service:local
+    environment:
+      NEUROFLOW_WORKFLOW_HOST: 0.0.0.0
+      NEUROFLOW_WORKFLOW_PORT: 8094
+      NEUROFLOW_WORKFLOW_DATA_DIR: /workspace/services/workflow-service/data
+      NEUROFLOW_INTERNAL_TOKEN: ${NEUROFLOW_INTERNAL_TOKEN:-neuroflow-internal-dev-token}
+      NEUROFLOW_RAG_SERVICE_URL: http://rag-service:8082
+      NEUROFLOW_USAGE_SERVICE_URL: http://usage-service:8093
+      NEUROFLOW_WORKFLOW_POLL_INTERVAL_MS: 2000
+      NEUROFLOW_WORKFLOW_MAX_RUNS_PER_POLL: 10
+      NEUROFLOW_WORKFLOW_EXECUTION_ENGINE: temporal
+      NEUROFLOW_TEMPORAL_ADDRESS: host.docker.internal:7233
+      NEUROFLOW_TEMPORAL_NAMESPACE: default
+      NEUROFLOW_TEMPORAL_TASK_QUEUE: neuroflow-workflows
+      NEUROFLOW_TEMPORAL_START_WORKER: "true"
+      NEUROFLOW_TEMPORAL_WORKFLOW_TIMEOUT_SECONDS: 259200
+      NEUROFLOW_TEMPORAL_ACTIVITY_TIMEOUT_SECONDS: 120
+      NEUROFLOW_TEMPORAL_MAX_CONCURRENT_ACTIVITIES: 50
+      NEUROFLOW_KAFKA_ENABLED: "true"
+      NEUROFLOW_KAFKA_BROKERS: kafka:9092
+      NEUROFLOW_KAFKA_CLIENT_ID: neuroflow-workflow-service
+      NEUROFLOW_WORKFLOW_KAFKA_GROUP_ID: neuroflow-workflow-trigger-consumer
+      NEUROFLOW_OTEL_ENABLED: "${NEUROFLOW_OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+    volumes:
+      - workflow_data:/workspace/services/workflow-service/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - usage-service
+      - rag-service
+      - kafka
+      - otel-collector
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  ingestion-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.python
+      args:
+        SERVICE_PATH: services/ingestion-service
+    image: neuroflow/ingestion-service:local
+    environment:
+      NEUROFLOW_INGESTION_HOST: 0.0.0.0
+      NEUROFLOW_INGESTION_PORT: 8081
+      NEUROFLOW_INGESTION_DATA_DIR: /workspace/services/ingestion-service/data
+      NEUROFLOW_RAG_SERVICE_URL: http://rag-service:8082
+      NEUROFLOW_RAG_TIMEOUT_SECONDS: 60
+      NEUROFLOW_CHUNK_SIZE: 1200
+      NEUROFLOW_CHUNK_OVERLAP: 200
+      NEUROFLOW_MAX_UPLOAD_SIZE_MB: 25
+      NEUROFLOW_OTEL_ENABLED: "${NEUROFLOW_OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+    volumes:
+      - ingestion_data:/workspace/services/ingestion-service/data
+    depends_on:
+      - rag-service
+      - otel-collector
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  rag-service:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.python
+      args:
+        SERVICE_PATH: services/rag-service
+    image: neuroflow/rag-service:local
+    environment:
+      NEUROFLOW_RAG_HOST: 0.0.0.0
+      NEUROFLOW_RAG_PORT: 8082
+      NEUROFLOW_RAG_DATA_DIR: /workspace/services/rag-service/data
+      NEUROFLOW_VECTOR_BACKEND: faiss
+      NEUROFLOW_OPENAI_EMBEDDING_MODEL: text-embedding-3-small
+      NEUROFLOW_OPENAI_CHAT_MODEL: gpt-4.1-mini
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      PINECONE_API_KEY: ""
+      PINECONE_INDEX_NAME: ""
+      NEUROFLOW_OTEL_ENABLED: "${NEUROFLOW_OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8082"
+    volumes:
+      - rag_data:/workspace/services/rag-service/data
+    depends_on:
+      - otel-collector
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-neuroflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neuroflow}
+      POSTGRES_DB: ${POSTGRES_DB:-neuroflow}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  kafka:
+    image: bitnami/kafka:3.7
+    environment:
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: broker,controller
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_KRAFT_CLUSTER_ID: abcdefghijklmnopqrstuv
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    volumes:
+      - kafka_data:/bitnami/kafka
+    ports:
+      - "9094:9094"
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    command:
+      - start-dev
+      - --import-realm
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./keycloak/realm-neuroflow.json:/opt/keycloak/data/import/realm-neuroflow.json:ro
+    ports:
+      - "${KEYCLOAK_HTTP_PORT:-8085}:8080"
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.106.1
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ../observability/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      - tempo
+      - prometheus
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_HTTP_PORT:-9090}:9090"
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:2.6.0
+    user: "0:0"
+    command:
+      - -config.file=/etc/tempo/tempo-config.yaml
+    volumes:
+      - ../observability/tempo/tempo-config.yaml:/etc/tempo/tempo-config.yaml:ro
+      - tempo_data:/tmp/tempo
+    ports:
+      - "${TEMPO_HTTP_PORT:-3200}:3200"
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.1.1
+    user: "0:0"
+    command:
+      - -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - ../observability/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/tmp/loki
+    ports:
+      - "${LOKI_HTTP_PORT:-3100}:3100"
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.1.1
+    command:
+      - -config.file=/etc/promtail/promtail-config.yaml
+    volumes:
+      - ../observability/promtail/promtail-config.yaml:/etc/promtail/promtail-config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ../observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ../observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_HTTP_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+    networks:
+      - neuroflow-net
+    restart: unless-stopped
+
+networks:
+  neuroflow-net:
+    driver: bridge
+
+volumes:
+  identity_data:
+  tenant_data:
+  usage_data:
+  workflow_data:
+  ingestion_data:
+  rag_data:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  prometheus_data:
+  tempo_data:
+  loki_data:
+  grafana_data:

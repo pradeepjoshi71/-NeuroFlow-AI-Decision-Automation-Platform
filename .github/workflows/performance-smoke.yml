@@ -1,0 +1,60 @@
+name: Performance Smoke Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: k6 scenario script
+        required: true
+        type: choice
+        default: query
+        options:
+          - query
+          - workflow
+          - upload
+      base_url:
+        description: API base URL
+        required: true
+        default: http://localhost:8080
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  k6-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Choose k6 script
+        id: script
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+        run: |
+          case "$SCENARIO" in
+            query) echo "path=ops/load-tests/k6/query-load.js" >> "$GITHUB_OUTPUT" ;;
+            workflow) echo "path=ops/load-tests/k6/workflow-trigger-load.js" >> "$GITHUB_OUTPUT" ;;
+            upload) echo "path=ops/load-tests/k6/upload-spike.js" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported scenario: $SCENARIO"; exit 1 ;;
+          esac
+
+      - name: Run k6 smoke test
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          TOKEN: ${{ secrets.PERF_TEST_TOKEN }}
+          ORG_ID: ${{ secrets.PERF_TEST_ORG_ID }}
+          WORKFLOW_ID: ${{ secrets.PERF_TEST_WORKFLOW_ID }}
+          SCRIPT_PATH: ${{ steps.script.outputs.path }}
+        run: |
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            -e BASE_URL \
+            -e TOKEN \
+            -e ORG_ID \
+            -e WORKFLOW_ID \
+            grafana/k6:0.57.0 run "$SCRIPT_PATH"

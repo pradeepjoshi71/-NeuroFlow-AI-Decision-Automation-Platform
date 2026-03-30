@@ -1,0 +1,22 @@
+resources:
+  - ../../base
+  - patch-config.yaml
+  - patch-ingress.yaml
+
+images:
+  - name: ghcr.io/neuroflow/web
+    newTag: dev
+  - name: ghcr.io/neuroflow/api-gateway
+    newTag: dev
+  - name: ghcr.io/neuroflow/identity-service
+    newTag: dev
+  - name: ghcr.io/neuroflow/tenant-service
+    newTag: dev
+  - name: ghcr.io/neuroflow/usage-service
+    newTag: dev
+  - name: ghcr.io/neuroflow/workflow-service
+    newTag: dev
+  - name: ghcr.io/neuroflow/rag-service
+    newTag: dev
+  - name: ghcr.io/neuroflow/ingestion-service
+    newTag: dev

@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tenant-service
+  labels:
+    app: tenant-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tenant-service
+  template:
+    metadata:
+      labels:
+        app: tenant-service
+    spec:
+      containers:
+        - name: tenant-service
+          image: ghcr.io/neuroflow/tenant-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8092
+              name: http
+          env:
+            - name: NEUROFLOW_TENANT_HOST
+              value: 0.0.0.0
+            - name: NEUROFLOW_TENANT_PORT
+              value: "8092"
+            - name: NEUROFLOW_TENANT_DATA_DIR
+              value: /workspace/services/tenant-service/data
+            - name: NEUROFLOW_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: neuroflow-platform-secrets
+                  key: NEUROFLOW_INTERNAL_TOKEN
+            - name: NEUROFLOW_OTEL_ENABLED
+              value: "true"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: otelExporterOtlpEndpoint
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            - name: NEUROFLOW_DEPLOYMENT_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: deploymentEnvironment
+          volumeMounts:
+            - name: tenant-data
+              mountPath: /workspace/services/tenant-service/data
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: tenant-data
+          persistentVolumeClaim:
+            claimName: tenant-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tenant-service
+spec:
+  selector:
+    app: tenant-service
+  ports:
+    - name: http
+      port: 8092
+      targetPort: http

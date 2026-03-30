@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neuroflow-contracts"
+version = "0.1.0"
+description = "Shared service contracts for NeuroFlow"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+  "pydantic>=2.7,<3.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["neuroflow_contracts*"]

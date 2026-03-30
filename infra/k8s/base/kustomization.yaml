@@ -1,0 +1,15 @@
+namespace: neuroflow
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - storage.yaml
+  - identity.yaml
+  - tenant.yaml
+  - usage.yaml
+  - workflow.yaml
+  - rag.yaml
+  - ingestion.yaml
+  - api-gateway.yaml
+  - web.yaml
+  - ingress.yaml

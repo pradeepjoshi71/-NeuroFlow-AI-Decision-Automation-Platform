@@ -1,0 +1,32 @@
+{
+  "name": "neuroflow-ai",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "libs/contracts/node",
+    "libs/events/node",
+    "libs/messaging/node",
+    "libs/observability/node",
+    "services/api-gateway",
+    "services/identity-service",
+    "services/tenant-service",
+    "services/usage-service",
+    "services/workflow-service"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false",
+    "dev:gateway": "npm --workspace @neuroflow/api-gateway run dev",
+    "dev:identity": "npm --workspace @neuroflow/identity-service run dev",
+    "dev:tenant": "npm --workspace @neuroflow/tenant-service run dev",
+    "dev:usage": "npm --workspace @neuroflow/usage-service run dev",
+    "dev:workflow": "npm --workspace @neuroflow/workflow-service run dev",
+    "dev:web": "npm --workspace @neuroflow/web run dev",
+    "build:web": "npm --workspace @neuroflow/web run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

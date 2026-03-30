@@ -1,0 +1,39 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-gateway-pdb
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rag-service-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: rag-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: neuroflow-web-pdb
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: neuroflow-web
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: workflow-service-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: workflow-service

@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "composite": true
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../../libs/contracts/node" },
+    { "path": "../../libs/events/node" },
+    { "path": "../../libs/messaging/node" },
+    { "path": "../../libs/observability/node" }
+  ]
+}

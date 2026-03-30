@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: neuroflow-platform-config
+data:
+  gatewayCorsOrigin: https://app.neuroflow.local
+  identityServiceUrl: http://identity-service:8091
+  identityAuthProvider: keycloak
+  keycloakBaseUrl: http://keycloak:8080
+  keycloakRealm: neuroflow
+  keycloakClientId: neuroflow-gateway
+  keycloakDefaultScope: openid profile email
+  otelExporterOtlpEndpoint: http://otel-collector:4318
+  deploymentEnvironment: k8s
+  tenantServiceUrl: http://tenant-service:8092
+  usageServiceUrl: http://usage-service:8093
+  workflowServiceUrl: http://workflow-service:8094
+  ingestionServiceUrl: http://ingestion-service:8081
+  ragServiceUrl: http://rag-service:8082
+  vectorBackend: faiss
+  openAiEmbeddingModel: text-embedding-3-small
+  openAiChatModel: gpt-4.1-mini
+  workflowPollIntervalMs: "2000"
+  workflowMaxRunsPerPoll: "10"
+  postgresUrl: postgresql://neuroflow:change-me@postgres:5432/neuroflow
+  redisUrl: redis://redis:6379/0
+  kafkaBrokers: kafka:9092

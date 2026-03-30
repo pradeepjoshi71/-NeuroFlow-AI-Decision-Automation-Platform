@@ -1,0 +1,68 @@
+name: NeuroFlow CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node-build:
+    name: Node Build and Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build monorepo TypeScript projects
+        run: npm run build
+
+      - name: Build web app
+        run: npm run build:web
+
+  python-verify:
+    name: Python Service Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service_dir:
+          - services/ingestion-service
+          - services/rag-service
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.service_dir }}
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile python sources
+        run: |
+          python -m compileall libs/contracts/python/neuroflow_contracts
+          python -m compileall services/ingestion-service/app
+          python -m compileall services/rag-service/app

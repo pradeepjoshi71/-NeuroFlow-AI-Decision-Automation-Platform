@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-service
+  labels:
+    app: rag-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rag-service
+  template:
+    metadata:
+      labels:
+        app: rag-service
+    spec:
+      containers:
+        - name: rag-service
+          image: ghcr.io/neuroflow/rag-service:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - app.main:app
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8082"
+          ports:
+            - containerPort: 8082
+              name: http
+          env:
+            - name: NEUROFLOW_RAG_HOST
+              value: 0.0.0.0
+            - name: NEUROFLOW_RAG_PORT
+              value: "8082"
+            - name: NEUROFLOW_RAG_DATA_DIR
+              value: /workspace/services/rag-service/data
+            - name: NEUROFLOW_VECTOR_BACKEND
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: vectorBackend
+            - name: NEUROFLOW_OPENAI_EMBEDDING_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: openAiEmbeddingModel
+            - name: NEUROFLOW_OPENAI_CHAT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: openAiChatModel
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: neuroflow-platform-secrets
+                  key: OPENAI_API_KEY
+            - name: NEUROFLOW_OTEL_ENABLED
+              value: "true"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: otelExporterOtlpEndpoint
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            - name: NEUROFLOW_DEPLOYMENT_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: deploymentEnvironment
+          volumeMounts:
+            - name: rag-data
+              mountPath: /workspace/services/rag-service/data
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 25
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: rag-data
+          persistentVolumeClaim:
+            claimName: rag-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-service
+spec:
+  selector:
+    app: rag-service
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: neuroflow-platform-config
+data:
+  gatewayCorsOrigin: https://app.neuroflow.com
+  vectorBackend: pinecone

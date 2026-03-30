@@ -1,0 +1,44 @@
+flowchart TB
+    subgraph INTERNET[Internet]
+      CLIENT[Users and API Clients]
+    end
+
+    subgraph K8S[Kubernetes Cluster]
+      subgraph NS_DEV[neuroflow-dev]
+        DEVGW[API Gateway]
+      end
+      subgraph NS_STAGE[neuroflow-staging]
+        STGW[API Gateway]
+      end
+      subgraph NS_PROD[neuroflow-prod]
+        PRGW[API Gateway]
+        SVC[Domain Services]
+        WORKERS[Background Workers]
+      end
+    end
+
+    subgraph DATA[Managed Data Plane]
+      PG[(PostgreSQL)]
+      REDIS[(Redis)]
+      KAFKA[(Kafka)]
+      OBJ[(S3-Compatible Storage)]
+      VDB[(Pinecone)]
+    end
+
+    subgraph EXT[External Providers]
+      OAI[OpenAI API]
+      PAY[Billing Provider]
+      MAIL[Email/SMS/Webhook Providers]
+    end
+
+    CLIENT --> PRGW
+    PRGW --> SVC
+    SVC --> WORKERS
+    SVC --> PG
+    SVC --> REDIS
+    SVC --> KAFKA
+    SVC --> OBJ
+    SVC --> VDB
+    SVC --> OAI
+    SVC --> PAY
+    SVC --> MAIL

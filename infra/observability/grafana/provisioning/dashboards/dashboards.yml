@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: neuroflow-observability
+    orgId: 1
+    folder: NeuroFlow
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

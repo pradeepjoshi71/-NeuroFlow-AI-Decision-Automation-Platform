@@ -1,0 +1,128 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels:
+    app: api-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: ghcr.io/neuroflow/api-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: NEUROFLOW_GATEWAY_HOST
+              value: 0.0.0.0
+            - name: NEUROFLOW_GATEWAY_PORT
+              value: "8080"
+            - name: NEUROFLOW_GATEWAY_CORS_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: gatewayCorsOrigin
+            - name: NEUROFLOW_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: neuroflow-platform-secrets
+                  key: NEUROFLOW_INTERNAL_TOKEN
+            - name: NEUROFLOW_IDENTITY_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: identityServiceUrl
+            - name: NEUROFLOW_TENANT_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: tenantServiceUrl
+            - name: NEUROFLOW_USAGE_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: usageServiceUrl
+            - name: NEUROFLOW_WORKFLOW_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: workflowServiceUrl
+            - name: NEUROFLOW_INGESTION_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: ingestionServiceUrl
+            - name: NEUROFLOW_RAG_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: ragServiceUrl
+            - name: NEUROFLOW_KAFKA_ENABLED
+              value: "true"
+            - name: NEUROFLOW_KAFKA_BROKERS
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: kafkaBrokers
+            - name: NEUROFLOW_KAFKA_CLIENT_ID
+              value: neuroflow-api-gateway
+            - name: NEUROFLOW_OTEL_ENABLED
+              value: "true"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: otelExporterOtlpEndpoint
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            - name: NEUROFLOW_DEPLOYMENT_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: deploymentEnvironment
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

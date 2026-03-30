@@ -1,0 +1,25 @@
+resources:
+  - ../../base
+  - patch-config.yaml
+  - patch-ingress.yaml
+  - patch-scale.yaml
+  - hpa.yaml
+  - pdb.yaml
+
+images:
+  - name: ghcr.io/neuroflow/web
+    newTag: stable
+  - name: ghcr.io/neuroflow/api-gateway
+    newTag: stable
+  - name: ghcr.io/neuroflow/identity-service
+    newTag: stable
+  - name: ghcr.io/neuroflow/tenant-service
+    newTag: stable
+  - name: ghcr.io/neuroflow/usage-service
+    newTag: stable
+  - name: ghcr.io/neuroflow/workflow-service
+    newTag: stable
+  - name: ghcr.io/neuroflow/rag-service
+    newTag: stable
+  - name: ghcr.io/neuroflow/ingestion-service
+    newTag: stable

@@ -1,0 +1,128 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+  labels:
+    app: identity-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity-service
+  template:
+    metadata:
+      labels:
+        app: identity-service
+    spec:
+      containers:
+        - name: identity-service
+          image: ghcr.io/neuroflow/identity-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8091
+              name: http
+          env:
+            - name: NEUROFLOW_IDENTITY_HOST
+              value: 0.0.0.0
+            - name: NEUROFLOW_IDENTITY_PORT
+              value: "8091"
+            - name: NEUROFLOW_IDENTITY_DATA_DIR
+              value: /workspace/services/identity-service/data
+            - name: NEUROFLOW_INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: neuroflow-platform-secrets
+                  key: NEUROFLOW_INTERNAL_TOKEN
+            - name: NEUROFLOW_IDENTITY_AUTH_PROVIDER
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: identityAuthProvider
+            - name: NEUROFLOW_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: neuroflow-platform-secrets
+                  key: NEUROFLOW_JWT_SECRET
+            - name: NEUROFLOW_KEYCLOAK_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: keycloakBaseUrl
+            - name: NEUROFLOW_KEYCLOAK_REALM
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: keycloakRealm
+            - name: NEUROFLOW_KEYCLOAK_CLIENT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: keycloakClientId
+            - name: NEUROFLOW_KEYCLOAK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: neuroflow-platform-secrets
+                  key: NEUROFLOW_KEYCLOAK_CLIENT_SECRET
+            - name: NEUROFLOW_KEYCLOAK_DEFAULT_SCOPE
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: keycloakDefaultScope
+            - name: NEUROFLOW_OTEL_ENABLED
+              value: "true"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: otelExporterOtlpEndpoint
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: otlp
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+            - name: NEUROFLOW_DEPLOYMENT_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: neuroflow-platform-config
+                  key: deploymentEnvironment
+          volumeMounts:
+            - name: identity-data
+              mountPath: /workspace/services/identity-service/data
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: identity-data
+          persistentVolumeClaim:
+            claimName: identity-data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+spec:
+  selector:
+    app: identity-service
+  ports:
+    - name: http
+      port: 8091
+      targetPort: http

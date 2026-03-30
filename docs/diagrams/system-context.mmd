@@ -1,0 +1,36 @@
+flowchart LR
+    U[End User / API Client] --> WEB[Web App / Admin App]
+    WEB --> GW[API Gateway]
+
+    GW --> ID[Identity Service]
+    GW --> TEN[Tenant Service]
+    GW --> ING[Ingestion Service]
+    GW --> RAG[RAG Service]
+    GW --> WF[Workflow Service]
+    GW --> ANA[Analytics Service]
+    GW --> AGT[Agent Service]
+    GW --> USE[Usage Service]
+    GW --> BILL[Billing Service]
+
+    ING --> OBJ[(Object Storage)]
+    ING --> KAFKA[(Kafka)]
+    ING --> PG[(PostgreSQL)]
+
+    RAG --> VDB[(Vector DB)]
+    RAG --> OPENAI[OpenAI API]
+    RAG --> REDIS[(Redis)]
+    RAG --> PG
+
+    WF --> KAFKA
+    WF --> REDIS
+    WF --> PG
+
+    ANA --> PG
+    ANA --> OPENAI
+
+    AGT --> OPENAI
+    AGT --> KAFKA
+    AGT --> PG
+
+    USE --> PG
+    BILL --> PG

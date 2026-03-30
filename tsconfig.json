@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./libs/contracts/node" },
+    { "path": "./libs/events/node" },
+    { "path": "./libs/messaging/node" },
+    { "path": "./libs/observability/node" },
+    { "path": "./services/identity-service" },
+    { "path": "./services/tenant-service" },
+    { "path": "./services/usage-service" },
+    { "path": "./services/workflow-service" },
+    { "path": "./services/api-gateway" }
+  ]
+}
